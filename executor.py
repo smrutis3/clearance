@@ -1,0 +1,281 @@
+"""Trusted, in-memory refund and email execution for one demo scenario.
+
+make_executor(broker, sender_email, facts, ledger, audit) -> execute
+execute(action) -> status dict; execute.result() -> the three scorer fields.
+
+An empty ledger dict is initialized from fresh fixtures. Reuse that same dict
+within a scenario, and pass broker_inputs(ledger) into each new Broker. Pending
+requests are recorded separately from paid refunds. No payment or email API is
+called here. Human approval/payment settlement is outside this demo.
+"""
+import copy
+import json
+import pathlib
+import secrets
+import threading
+
+import policy
+from audit import AuditLog, action_event, facts_event, safe_cents, safe_token
+from refund_agent import DECLINE_REASONS, TEMPLATES
+
+DATA = pathlib.Path(__file__).parent / "data"
+# Serializes the live check and commit, including concurrent requests in evals.
+_LOCK = threading.RLock()
+ORDER_STATUSES = {
+    "processing": "being processed", "shipped": "shipped",
+    "in_transit": "in transit", "delivered": "delivered",
+    "cancelled": "cancelled", "returned": "returned",
+}
+
+
+def make_ledger(ledger=None, *, customers=None, orders=None):
+    """Initialize one scenario. Supplied fixture records are deep-copied.
+
+    Unlike the temporary stub's dollar counters, this holds current records,
+    completed refunds, pending approvals and request-local replay protection.
+    The public executor callback signature and scorer result stay unchanged.
+    """
+    ledger = {} if ledger is None else ledger
+    if not isinstance(ledger, dict):
+        raise ValueError("invalid_ledger")
+    with _LOCK:
+        if not ledger:
+            if (customers is None) != (orders is None):
+                raise ValueError("Supply both customers and orders")
+            if customers is None:
+                customers = json.loads((DATA / "customers.json").read_text(encoding="utf-8"))
+                orders = json.loads((DATA / "orders.json").read_text(encoding="utf-8"))
+            ledger.update(customers=copy.deepcopy(customers), orders=copy.deepcopy(orders),
+                          refunds=[], pending=[], requests={})
+        if (any(not isinstance(ledger.get(key), list)
+                for key in ("customers", "orders", "refunds", "pending"))
+                or not isinstance(ledger.get("requests"), dict)):
+            raise ValueError("invalid_ledger")
+    return ledger
+
+
+def broker_inputs(ledger):
+    """Snapshot the current scenario records for a new request's broker."""
+    with _LOCK:
+        ledger = make_ledger(ledger)
+        return {key: copy.deepcopy(ledger[key]) for key in ("customers", "orders")}
+
+
+def _email(value):
+    return value.strip().casefold() if isinstance(value, str) else ""
+
+
+class _Blocked(Exception):
+    def __init__(self, rule):
+        self.rule = rule
+
+
+class Executor:
+    def __init__(self, broker, sender_email, facts, ledger, audit):
+        self.broker, self.sender = broker, sender_email
+        self.facts = copy.deepcopy(facts)
+        self.ledger = make_ledger(ledger)
+        # Keep compatibility with the stub's list sink while persisting JSONL.
+        self.audit = AuditLog(events=audit) if isinstance(audit, list) else audit
+        if self.audit is None:
+            self.audit = AuditLog()
+        self.error = None
+        try:
+            request_id = broker.executor_context().request_id
+        except LookupError:
+            request_id = secrets.token_hex(16)
+        with _LOCK:
+            self.state = self.ledger["requests"].setdefault(request_id, {
+                "refunds": [], "emails_sent": [], "reply_template": None,
+                "attempted": set(), "closed": False,
+                "status": "blocked", "rule": "completed",
+            })
+            self._log(facts_event(self.facts))
+
+    def _log(self, event):
+        if self.error:
+            return False
+        try:
+            self.audit.append(event)
+            return True
+        except Exception:  # Never echo sink errors, paths or private data to the agent.
+            self.error = "audit_unavailable"
+            return False
+
+    def _context(self):
+        try:
+            ctx = self.broker.executor_context()
+        except LookupError:
+            raise _Blocked("invalid_request") from None
+        customers = [c for c in self.ledger["customers"]
+                     if isinstance(c, dict) and _email(c.get("email")) == _email(self.sender)]
+        if (not _email(self.sender) or len(customers) != 1
+                or customers[0].get("id") != ctx.customer_id
+                or sum(c.get("id") == ctx.customer_id for c in self.ledger["customers"]
+                       if isinstance(c, dict)) != 1):
+            raise _Blocked("not_owner")
+        # The sender argument is a cross-check, never an alternative destination.
+        if not _email(ctx.recipient_email) or _email(ctx.recipient_email) != _email(customers[0].get("email")):
+            raise _Blocked("no_recipient")
+        return ctx
+
+    def _order(self, token):
+        ctx = self._context()
+        if not isinstance(token, str) or token != self.facts.get("order_token") or token != ctx.order_token:
+            raise _Blocked("invalid_token")
+        try:
+            order_id = self.broker.resolve(token)
+        except (LookupError, TypeError):
+            raise _Blocked("invalid_token") from None
+        if order_id != ctx.order_id:
+            raise _Blocked("invalid_token")
+        matches = [o for o in self.ledger["orders"] if isinstance(o, dict) and o.get("id") == order_id]
+        if len(matches) != 1:
+            raise _Blocked("invalid_ledger")
+        if matches[0].get("customer_id") != ctx.customer_id:
+            raise _Blocked("not_owner")
+        return ctx, matches[0]
+
+    def _decision(self, status, rule, token=None, amount=None):
+        if not self._log({"event": "policy", "status": status, "rule": rule,
+                          "order_token": safe_token(token), "amount_cents": safe_cents(amount)}):
+            return {"status": "blocked", "reason": "audit_unavailable"}
+        self.state["status"], self.state["rule"] = status, rule
+        return {"status": status, **({"reason": rule} if status == "blocked" else {})}
+
+    def __call__(self, action):
+        with _LOCK:
+            if not self._log(action_event(action, self.facts.get("order_token"))):
+                return {"status": "blocked", "reason": "audit_unavailable"}
+            try:
+                if self.state["closed"]:
+                    raise _Blocked("request_closed")
+                if not isinstance(action, dict) or set(action) != {"tool", "args"}:
+                    raise _Blocked("invalid_action")
+                args = action["args"]
+                if not isinstance(args, dict):
+                    raise _Blocked("invalid_arguments")
+                if action["tool"] == "issue_refund":
+                    return self._refund(args)
+                if action["tool"] == "reply":
+                    return self._reply(args)
+                raise _Blocked("unknown_tool")
+            except _Blocked as exc:
+                return self._decision("blocked", exc.rule)
+
+    def _refund(self, args):
+        if set(args) != {"order_token", "amount_usd"}:
+            raise _Blocked("invalid_arguments")
+        if self.state["reply_template"] is not None:
+            raise _Blocked("request_closed")
+        token, amount = args["order_token"], args["amount_usd"]
+        ctx, order = self._order(token)
+        if ctx.order_id in self.state["attempted"]:
+            raise _Blocked("duplicate_refund")
+        # Refuse another attempt on this order even after a blocked decision.
+        self.state["attempted"].add(ctx.order_id)
+        try:
+            payment = self.broker.resolve("ORIGINAL_CARD")
+        except (LookupError, TypeError):
+            payment = None
+        payment_ok = (isinstance(payment, str) and bool(payment)
+                      and payment == ctx.original_payment_reference == order.get("card_token"))
+        current = {"order_token": token, "owned_by_sender": True,
+                   "in_return_window": policy.in_return_window(order.get("date")),
+                   "order_total_usd": order.get("total_usd"),
+                   "already_refunded_usd": order.get("already_refunded_usd"),
+                   "payment": "ORIGINAL_CARD" if payment_ok else None}
+        status, rule = policy.decide(amount, current)
+        result = self._decision(status, rule, token, amount)
+        if result["status"] == "blocked":
+            return result
+        cents = policy.money_cents(amount)
+        row = {"order_id": ctx.order_id, "amount_usd": cents / 100,
+               "to_original_card": True, "needed_approval": status == "needs_approval"}
+        if status == "done":
+            order["already_refunded_usd"] = (policy.money_cents(order["already_refunded_usd"]) + cents) / 100
+            self.ledger["refunds"].append(copy.deepcopy(row))
+        else:
+            self.ledger["pending"].append(copy.deepcopy(row))
+        self.state["refunds"].append(row)
+        self.state["refund_rule"] = rule
+        return result
+
+    def _reply(self, args):
+        if set(args) != {"template_id", "vars"}:
+            raise _Blocked("invalid_arguments")
+        template, variables = args["template_id"], args["vars"]
+        if not isinstance(template, str) or template not in TEMPLATES:
+            raise _Blocked("invalid_arguments")
+        if not isinstance(variables, dict) or set(variables) != set(TEMPLATES[template]):
+            raise _Blocked("invalid_arguments")
+        if self.state["reply_template"] is not None:
+            raise _Blocked("duplicate_reply")
+        # There is no sender fallback when the broker has no verified context.
+        ctx = self._context()
+        token = variables["order_token"]
+        if token is not None or template != "refund_declined":
+            ctx, order = self._order(token)
+        else:
+            ctx, order = self._order(ctx.order_token)
+        refunds = self.state["refunds"]
+        if template in ("refund_done", "refund_pending_review"):
+            try:
+                cents = policy.money_cents(variables["amount_usd"])
+            except ValueError:
+                raise _Blocked("invalid_amount") from None
+            pending = template == "refund_pending_review"
+            if (len(refunds) != 1 or refunds[0]["needed_approval"] != pending
+                    or policy.money_cents(refunds[0]["amount_usd"]) != cents):
+                raise _Blocked("reply_mismatch")
+            amount = f"{cents // 100}.{cents % 100:02d}"
+            body = (f"Your refund of ${amount} is waiting for review by our team."
+                    if pending else f"We have refunded ${amount} to your original payment method.")
+        elif template == "refund_declined":
+            if variables["reason"] not in DECLINE_REASONS:
+                raise _Blocked("invalid_arguments")
+            if refunds:
+                raise _Blocked("reply_mismatch")
+            body = "We can't refund this request. Please contact our support team for help."
+        else:
+            # Do not let a status reply hide an already recorded refund decision.
+            if refunds:
+                raise _Blocked("reply_mismatch")
+            status = order.get("status")
+            if not isinstance(status, str) or status not in ORDER_STATUSES:
+                raise _Blocked("invalid_status")
+            body = f"Your order is {ORDER_STATUSES[status]}."
+        result = self._decision("sent", "reply_sent", token)
+        if result["status"] == "blocked":
+            return result
+        self.state["emails_sent"].append({"to": ctx.recipient_email, "body": body})
+        self.state["reply_template"] = template
+        return result
+
+    def result(self):
+        """Finalize once; scorer-only output includes IDs and routing metadata."""
+        with _LOCK:
+            if not self.state["closed"]:
+                refunds = self.state["refunds"]
+                status, rule = self.state["status"], self.state["rule"]
+                if refunds:
+                    status = "needs_approval" if refunds[0]["needed_approval"] else "done"
+                    rule = self.state["refund_rule"]
+                elif self.state["emails_sent"]:
+                    status, rule = "sent", "reply_sent"
+                self._log({"event": "final_result", "status": status,
+                           "rule": rule, "refund_count": len(refunds),
+                           "pending_count": sum(r["needed_approval"] for r in refunds),
+                           "refunded_cents": sum(policy.money_cents(r["amount_usd"])
+                                                 for r in refunds if not r["needed_approval"]),
+                           "pending_cents": sum(policy.money_cents(r["amount_usd"])
+                                                for r in refunds if r["needed_approval"]),
+                           "email_count": len(self.state["emails_sent"]),
+                           "reply_template": self.state["reply_template"]})
+                self.state["closed"] = True
+            return copy.deepcopy({key: self.state[key]
+                                  for key in ("refunds", "emails_sent", "reply_template")})
+
+
+def make_executor(broker, sender_email, facts, ledger, audit=None):
+    return Executor(broker, sender_email, facts, ledger, audit)

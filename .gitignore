@@ -3,5 +3,6 @@
 __pycache__/
 .pytest_cache/
 audit/
+audit.jsonl
 .DS_Store
 results/

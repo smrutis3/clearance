@@ -88,7 +88,29 @@ python evals.py both            # every email, 3 runs each, both pipelines
 python scoring.py results/*.json  # rescore saved results
 python check_data.py            # validate the test set
 python -m pytest -q             # tests, no API calls
+python audit.py verify          # verify the local audit.jsonl hash chain
 ```
+
+## Executor integration
+
+`make_executor(broker, sender_email, facts, ledger, audit)` returns the callable
+passed to `run_refund_agent(..., execute=execute)`. `execute.result()` finalizes
+the request and returns exactly `refunds`, `emails_sent`, and `reply_template`.
+Tool results expose only a status and a fixed reason when blocked.
+
+The runner initializes an empty scenario ledger with `make_ledger(ledger)` and
+passes `broker_inputs(ledger)` into each new `Broker`. Reuse the same ledger dict
+for related requests; use a new empty dict for an independent scenario. Current
+order records include paid refunds; `ledger["pending"]` holds approvals without
+increasing the paid balance. This replaces the temporary stub's dollar counters.
+Refund checks and updates are serialized within the Python process.
+
+`AuditLog` records reader status, minimal facts, validated agent actions, policy
+rules and a final summary in ignored `audit.jsonl`. It never records recipients,
+email bodies, real order IDs, card references, addresses or notes. The hash chain
+detects edits and reordered entries; detecting truncation requires an independent
+`(count, last_hash)` checkpoint from `audit.verify`. This is a local demo log,
+not an immutable or multiprocess ledger.
 
 ## Known limits
 
@@ -106,3 +128,11 @@ python -m pytest -q             # tests, no API calls
   real deployment needs authenticated email (SPF/DKIM) or a logged-in channel.
 - **Approval is simulated.** Refunds needing approval are recorded as pending;
   there is no reviewer queue.
+- **Execution is simulated.** Completed refunds and outbound emails are recorded
+  in memory; no real payments or emails are sent. A future approval worker must
+  recheck the current balance before settling a pending refund.
+- **Replies require verified broker routing.** With the current broker, missing
+  or unowned orders and `intent=other` have no executor context. The final
+  executor blocks sending even a generic decline in these cases, rather than
+  falling back to the request's sender address. A sender-only decline route
+  would need a separately verified broker context.
