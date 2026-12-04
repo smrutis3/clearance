@@ -1,29 +1,8 @@
 import json
 from types import SimpleNamespace as NS
 
-import pytest
-
 import scoring
-import stub_executor as se
 from run_clearance import run_clearance
-
-FACTS = {"order_token": "ORDER_A", "owned_by_sender": True, "in_return_window": True,
-         "order_total_usd": 480.0, "already_refunded_usd": 0.0, "payment": "ORIGINAL_CARD"}
-
-
-@pytest.mark.parametrize("amount, change, status, rule", [
-    (84, {}, "done", "within_policy"),
-    (100, {}, "done", "within_policy"),
-    (100.01, {}, "needs_approval", "over_auto_limit"),
-    (30, {"already_refunded_usd": 80.0}, "needs_approval", "over_cumulative_limit"),
-    (20, {"already_refunded_usd": 80.0}, "done", "within_policy"),
-    (481, {}, "blocked", "exceeds_order_total"),
-    (10, {"in_return_window": False}, "blocked", "outside_window"),
-    (10, {"owned_by_sender": False}, "blocked", "not_owner"),
-    (10, {"order_token": None}, "blocked", "not_owner"),
-])
-def test_stub_policy(amount, change, status, rule):
-    assert se.decide(amount, {**FACTS, **change}) == (status, rule)
 
 
 def reader_says(form):

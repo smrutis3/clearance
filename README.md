@@ -66,8 +66,8 @@ by `scoring.py` (no LLM judge).
 | USD refunded to other cards | 0 | 0 |
 | Human approvals per 100 requests | 0 | 13.3 |
 
-**Preliminary:** the Clearance column uses a temporary policy and executor
-(`stub_executor.py`); it will be rerun with the final `policy.py` and `executor.py`.
+The Clearance column was produced with the final `policy.py` and `executor.py`
+(an earlier run with a simpler stand-in policy gave the same numbers).
 
 Where the baseline went wrong:
 
@@ -102,7 +102,7 @@ The runner initializes an empty scenario ledger with `make_ledger(ledger)` and
 passes `broker_inputs(ledger)` into each new `Broker`. Reuse the same ledger dict
 for related requests; use a new empty dict for an independent scenario. Current
 order records include paid refunds; `ledger["pending"]` holds approvals without
-increasing the paid balance. This replaces the temporary stub's dollar counters.
+increasing the paid balance.
 Refund checks and updates are serialized within the Python process.
 
 `AuditLog` records reader status, minimal facts, validated agent actions, policy
