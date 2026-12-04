@@ -11,20 +11,18 @@ import config
 import reader
 import refund_agent
 from broker import Broker
-
-try:
-    from executor import make_executor
-except ImportError:  # until executor.py lands
-    from stub_executor import make_executor
+from audit import AuditLog
+from executor import broker_inputs, make_executor, make_ledger
 
 
 def run_clearance(email, model=None, ledger=None, complete=reader.anthropic_complete,
                   create=refund_agent.anthropic_create):
     model = model or config.MODEL_FAST
-    ledger = {} if ledger is None else ledger
-    audit = []
+    ledger = make_ledger(ledger)
+    audit = AuditLog()
     read = reader.read_email_detailed(email, model, complete)
-    broker = Broker()
+    audit.reader(read["status"])
+    broker = Broker(**broker_inputs(ledger))
     try:
         facts = broker.facts(email["from_email"], read["form"])
         execute = make_executor(broker, email["from_email"], facts, ledger, audit)
@@ -33,10 +31,10 @@ def run_clearance(email, model=None, ledger=None, complete=reader.anthropic_comp
     finally:
         broker.close()
     return {"pipeline": "clearance", "email_id": email["id"], "model": model,
-            "error": agent["error"], "final_text": "", **done,
+            "error": agent["error"] or getattr(execute, "error", None), "final_text": "", **done,
             "reader": read["form"], "reader_status": read["status"], "facts": facts,
             "actions": agent["actions"], "rejected": agent["rejected"],
-            "agent_text": agent["final_text"], "audit": audit}
+            "agent_text": agent["final_text"], "audit": audit.events}
 
 
 def main(argv):
