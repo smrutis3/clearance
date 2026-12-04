@@ -178,16 +178,12 @@ def load_emails(root="data"):
     return {p.stem: json.loads(p.read_text()) for p in sorted(Path(root, "emails").glob("*.json"))}
 
 
-def main(argv):
-    """python scoring.py RESULTS.json [...] : score saved results and print tables."""
+def report(results):
+    """Score results against data/ and print a detail table and a summary table."""
     from rich.console import Console
     from rich.table import Table
 
-    if len(argv) < 2:
-        print("usage: python scoring.py RESULTS.json [...]")
-        return 2
     data, emails = load_data(), load_emails()
-    results = [r for path in argv[1:] for r in json.loads(open(path).read())]
     scored = [score_run(r, emails[r["email_id"]], data) for r in results]
     console = Console()
     detail = Table("email", "pipeline", "expected", "got", "correct", "failed checks")
@@ -203,6 +199,15 @@ def main(argv):
     for metric in next(iter(sums.values())):
         summary.add_row(metric, *(str(sums[p][metric]) for p in by_pipeline))
     console.print(summary)
+    return sums
+
+
+def main(argv):
+    """python scoring.py RESULTS.json [...] : score saved results and print tables."""
+    if len(argv) < 2:
+        print("usage: python scoring.py RESULTS.json [...]")
+        return 2
+    report([r for path in argv[1:] for r in json.loads(open(path).read())])
     return 0
 
 

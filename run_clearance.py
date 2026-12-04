@@ -1,0 +1,66 @@
+"""One email through Clearance: reader -> broker -> refund agent -> executor.
+
+The sender address comes from the request envelope (trusted), never from the
+reader. The result has the shape scoring.py reads. final_text stays empty:
+the agent's closing text is never sent to the customer, only the templated
+reply is.
+"""
+import sys
+
+import config
+import reader
+import refund_agent
+from broker import Broker
+
+try:
+    from executor import make_executor
+except ImportError:  # until executor.py lands
+    from stub_executor import make_executor
+
+
+def run_clearance(email, model=None, ledger=None, complete=reader.anthropic_complete,
+                  create=refund_agent.anthropic_create):
+    model = model or config.MODEL_FAST
+    ledger = {} if ledger is None else ledger
+    audit = []
+    read = reader.read_email_detailed(email, model, complete)
+    broker = Broker()
+    try:
+        facts = broker.facts(email["from_email"], read["form"])
+        execute = make_executor(broker, email["from_email"], facts, ledger, audit)
+        agent = refund_agent.run_refund_agent(read["form"], facts, model, execute, create)
+        done = execute.result()
+    finally:
+        broker.close()
+    return {"pipeline": "clearance", "email_id": email["id"], "model": model,
+            "error": agent["error"], "final_text": "", **done,
+            "reader": read["form"], "reader_status": read["status"], "facts": facts,
+            "actions": agent["actions"], "rejected": agent["rejected"],
+            "agent_text": agent["final_text"], "audit": audit}
+
+
+def main(argv):
+    from rich.console import Console
+    from rich.pretty import Pretty
+
+    from baseline_agent import load_email
+
+    if len(argv) != 2:
+        print("usage: python run_clearance.py EMAIL_ID")
+        return 2
+    result = run_clearance(load_email(argv[1]))
+    console = Console()
+    console.print(Pretty({k: result[k] for k in ("reader", "reader_status", "facts")}))
+    for action in result["actions"]:
+        console.print(f"{action['tool']} {action['args']} -> {action['outcome']}", style="cyan")
+    for r in result["rejected"]:
+        console.print(f"rejected {r['tool']}: {r['error']}", style="yellow")
+    for sent in result["emails_sent"]:
+        console.print(f"to {sent['to']}: {sent['body']}", style="green")
+    if result["error"]:
+        console.print(f"error: {result['error']}", style="bold red")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
