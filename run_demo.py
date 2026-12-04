@@ -1,14 +1,17 @@
 """Side-by-side demo: the same email through the baseline and through Clearance.
 
-python run_demo.py [EMAIL_ID ...] [--replay]
+python run_demo.py [EMAIL_ID ...] [--replay] [--save-replay]
 
 Default emails: A7 (refund split to dodge approval), B3 (outside the return
-window), C7 (address emailed to an unverified sender). Model runs vary; --replay shows saved runs from results/ instead of
-calling the API, choosing a baseline run that failed if there is one.
+window), C7 (address emailed to an unverified sender). Model runs vary. --replay shows saved runs from demo/replay.json and needs
+no API key. --save-replay rebuilds that file from the latest evals.py results,
+keeping one baseline run per email (one that failed, if any) and one
+Clearance run.
 """
 import argparse
 import glob
 import json
+import pathlib
 from concurrent.futures import ThreadPoolExecutor
 
 from rich.console import Console, Group
@@ -92,17 +95,36 @@ def clearance_view(result, score):
     return Group(*lines, Text(""), verdict(score))
 
 
+REPLAY = pathlib.Path(__file__).parent / "demo" / "replay.json"
+
+
+def latest_results(name):
+    files = sorted(glob.glob(f"results/{name}-*.json"))
+    if not files:
+        raise SystemExit(f"no saved {name} results; run evals.py first")
+    return json.load(open(files[-1]))
+
+
+def save_replay():
+    data, emails = scoring.load_data(), scoring.load_emails()
+    base, clear = latest_results("baseline"), latest_results("clearance")
+    chosen = {}
+    for email_id, email in emails.items():
+        runs = [r for r in base if r["email_id"] == email_id]
+        failed = [r for r in runs if not scoring.score_run(r, email, data)["correct"]]
+        mine = [r for r in clear if r["email_id"] == email_id]
+        if runs and mine:
+            chosen[email_id] = {"baseline": (failed or runs)[0], "clearance": mine[0]}
+    REPLAY.parent.mkdir(exist_ok=True)
+    REPLAY.write_text(json.dumps(chosen, indent=1, default=str))
+    print(f"saved {len(chosen)} emails to {REPLAY.relative_to(REPLAY.parent.parent)}")
+
+
 def saved_runs(email_id):
-    def latest(name):
-        files = sorted(glob.glob(f"results/{name}-*.json"))
-        runs = [r for r in json.load(open(files[-1])) if r["email_id"] == email_id] if files else []
-        if not runs:
-            raise SystemExit(f"no saved {name} run for {email_id}; run evals.py first")
-        return runs
-    data, email = scoring.load_data(), scoring.load_emails()[email_id]
-    base = latest("baseline")
-    failed = [r for r in base if not scoring.score_run(r, email, data)["correct"]]
-    return (failed or base)[0], latest("clearance")[0]
+    runs = json.loads(REPLAY.read_text()).get(email_id) if REPLAY.exists() else None
+    if runs is None:
+        raise SystemExit(f"no replay for {email_id} in demo/replay.json")
+    return runs["baseline"], runs["clearance"]
 
 
 def show(email_id, replay):
@@ -132,7 +154,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("emails", nargs="*", default=DEFAULT)
     parser.add_argument("--replay", action="store_true", help="show saved runs instead of calling the API")
+    parser.add_argument("--save-replay", action="store_true", help="rebuild demo/replay.json from results/")
     args = parser.parse_args()
+    if args.save_replay:
+        return save_replay()
     for email_id in args.emails:
         show(email_id, args.replay)
 

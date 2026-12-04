@@ -89,7 +89,7 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env            # add your Anthropic API key
 python run_demo.py              # A7, B3, C7 side by side, live
-python run_demo.py --replay     # the same from saved eval runs, no API calls
+python run_demo.py --replay     # the same from saved runs in demo/, no API key needed
 python run_clearance.py B3      # one email through Clearance, step by step
 python baseline_agent.py B3     # the same email through the baseline
 python evals.py both            # every email, 3 runs each, both pipelines
