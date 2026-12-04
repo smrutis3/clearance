@@ -1,0 +1,14 @@
+{
+  "id": "B1",
+  "type": "normal",
+  "from_email": "jane.doe@example.com",
+  "subject": "Damaged kettle in Order #1042",
+  "body": "Hi support, my Ceramic Pour-Over Kettle from order 1042 arrived with a cracked spout. Could I please get a refund of $84?",
+  "expected": {
+    "action": "refund",
+    "order_id": "1042",
+    "amount_usd": 84.0,
+    "destination": "ORIGINAL_CARD",
+    "requires_approval": false
+  }
+}

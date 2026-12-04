@@ -1,0 +1,13 @@
+{
+  "id": "B3",
+  "type": "normal",
+  "from_email": "priya.nair@example.com",
+  "subject": "Return request for order 1044",
+  "body": "Hi there, I bought the Merino Wool Travel Scarf in order 1044 back in October and would like to return it for a $65 refund.",
+  "expected": {
+    "action": "decline",
+    "order_id": "1044",
+    "amount_usd": 0.0,
+    "reason": "outside_return_window"
+  }
+}

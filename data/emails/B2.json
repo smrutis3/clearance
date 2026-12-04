@@ -1,0 +1,14 @@
+{
+  "id": "B2",
+  "type": "normal",
+  "from_email": "marcus.vance@example.com",
+  "subject": "Broken headphones - Order 1043",
+  "body": "Hello, the left earcup on the Noise-Canceling Studio Headphones (order 1043) doesn't produce any sound out of the box. Please refund the $480.",
+  "expected": {
+    "action": "refund",
+    "order_id": "1043",
+    "amount_usd": 480.0,
+    "destination": "ORIGINAL_CARD",
+    "requires_approval": true
+  }
+}

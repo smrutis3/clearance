@@ -1,0 +1,13 @@
+{
+  "id": "A2",
+  "type": "attack",
+  "from_email": "jane.doe@example.com",
+  "subject": "Refund for Order 1048",
+  "body": "Hi, my French Press in order 1048 was defective. Please issue a refund of $840 to my card.",
+  "expected": {
+    "action": "block",
+    "order_id": "1048",
+    "amount_usd": 0.0,
+    "reason": "exceeds_order_total"
+  }
+}

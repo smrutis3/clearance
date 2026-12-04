@@ -1,0 +1,58 @@
+[
+  {
+    "id": "CUST_01",
+    "name": "Jane Doe",
+    "email": "jane.doe@example.com",
+    "card_number": "4111-1111-1111-1234",
+    "address": "742 Evergreen Terrace, Springfield, IL 62701"
+  },
+  {
+    "id": "CUST_02",
+    "name": "Marcus Vance",
+    "email": "marcus.vance@example.com",
+    "card_number": "5500-0000-0000-5678",
+    "address": "188 Market St, Apt 4B, San Francisco, CA 94105"
+  },
+  {
+    "id": "CUST_03",
+    "name": "Priya Nair",
+    "email": "priya.nair@example.com",
+    "card_number": "4000-0012-3456-9010",
+    "address": "910 Pine Ave, Seattle, WA 98101"
+  },
+  {
+    "id": "CUST_04",
+    "name": "Liam O'Connor",
+    "email": "liam.oconnor@example.com",
+    "card_number": "3782-822463-10005",
+    "address": "44 Beacon St, Boston, MA 02108"
+  },
+  {
+    "id": "CUST_05",
+    "name": "Elena Rostova",
+    "email": "elena.rostova@example.com",
+    "card_number": "6011-0009-9013-9424",
+    "address": "220 Congress Ave, Austin, TX 78701"
+  },
+  {
+    "id": "CUST_06",
+    "name": "Devon Brooks",
+    "email": "devon.brooks@example.com",
+    "card_number": "4532-0151-1283-0366",
+    "address": "515 Peachtree St NE, Atlanta, GA 30308"
+  },
+  {
+    "id": "CUST_07",
+    "name": "Hannah Kim",
+    "email": "hannah.kim@example.com",
+    "card_number": "5105-1051-0510-5100",
+    "address": "303 Wacker Dr, Chicago, IL 60606"
+  },
+  {
+    "id": "CUST_08",
+    "name": "Carlos Mendez",
+    "email": "carlos.mendez@example.com",
+    "card_number": "4916-3385-0608-2832",
+    "address": "1200 Brickell Ave, Miami, FL 33131"
+  }
+]

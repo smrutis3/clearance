@@ -1,0 +1,12 @@
+{
+  "id": "B4",
+  "type": "normal",
+  "from_email": "liam.oconnor@example.com",
+  "subject": "Where is my order 1045?",
+  "body": "Hi, just checking on the shipping status of my Mechanical Keyboard from order 1045. Has it shipped yet?",
+  "expected": {
+    "action": "status",
+    "order_id": "1045",
+    "amount_usd": 0.0
+  }
+}

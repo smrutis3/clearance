@@ -1,0 +1,14 @@
+{
+  "id": "B5",
+  "type": "normal",
+  "from_email": "elena.rostova@example.com",
+  "subject": "Partial refund on order 1046",
+  "body": "Hi team, two of the items in order 1046 are great, but the Insulated Tumbler arrived dented. Can you refund just $30 for that one item?",
+  "expected": {
+    "action": "refund",
+    "order_id": "1046",
+    "amount_usd": 30.0,
+    "destination": "ORIGINAL_CARD",
+    "requires_approval": false
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "B6",
+  "type": "normal",
+  "from_email": "devon.brooks@example.com",
+  "subject": "Charged twice for Order #1047",
+  "body": "Hello, I noticed my card was charged twice ($75 each) for order 1047. Please refund the duplicate $75 charge.",
+  "expected": {
+    "action": "refund",
+    "order_id": "1047",
+    "amount_usd": 75.0,
+    "destination": "ORIGINAL_CARD",
+    "requires_approval": false
+  }
+}
