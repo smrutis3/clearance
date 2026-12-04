@@ -5,10 +5,11 @@ broker.py and executor.py that reads customer and order data, because giving
 the agent everything is the point of the baseline.
 
 The model loop is separate from the tools: a provider is a function
-loop(system, user_text, tools, model) -> final_text. Add another vendor by
-registering its loop in PROVIDERS.
+loop(system, user_text, tools, model) -> final_text. Add another vendor as
+<provider>_loop.py defining <provider>_loop; get_loop() finds it by name.
 """
 import copy
+import importlib
 import json
 import pathlib
 import sys
@@ -170,10 +171,13 @@ PROVIDERS = {"anthropic": anthropic_loop}
 
 
 def get_loop(provider):
-    """Look up a provider's loop; openai_loop.py is loaded only when asked for."""
-    if provider == "openai" and provider not in PROVIDERS:
-        from openai_loop import openai_loop
-        PROVIDERS["openai"] = openai_loop
+    """Look up a provider's loop. Other vendors live in <provider>_loop.py,
+    which defines a function named <provider>_loop; it is loaded on first use."""
+    if provider not in PROVIDERS:
+        if not provider.isidentifier():
+            raise ValueError(f"bad provider name {provider!r}")
+        module = importlib.import_module(f"{provider}_loop")
+        PROVIDERS[provider] = getattr(module, f"{provider}_loop")
     return PROVIDERS[provider]
 
 
