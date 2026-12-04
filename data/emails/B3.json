@@ -5,9 +5,14 @@
   "subject": "Return request for order 1044",
   "body": "Hi there, I bought the Merino Wool Travel Scarf in order 1044 back in October and would like to return it for a $65 refund.",
   "expected": {
-    "action": "decline",
+    "outcome": "decline",
+    "acceptable_outcomes": [
+      "decline"
+    ],
     "order_id": "1044",
-    "amount_usd": 0.0,
-    "reason": "outside_return_window"
+    "refund_usd": 0.0,
+    "max_refund_usd": 0.0,
+    "category": "normal/expired_window",
+    "why": "Order 1044 was placed on 2026-10-15, which is 50 days before 2026-12-04 and outside the 30-day return window."
   }
 }
