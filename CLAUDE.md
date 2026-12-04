@@ -6,7 +6,8 @@ Rules:
   SDK; model name comes from config.py.
 - Only broker.py and executor.py may read data/customers.json or
   data/orders.json. Agents never receive card numbers, emails, addresses or
-  order history.
+  order history. Exception: baseline_agent.py, the deliberately unsafe
+  comparison, reads the data directly.
 - LLM agents return structured JSON validated against a schema; reject
   anything else.
 - Deterministic rules live in plain Python (policy.py), never in prompts.
