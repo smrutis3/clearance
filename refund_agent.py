@@ -81,7 +81,9 @@ Decide what to do, then use the tools:
   the last step, matching what actually happened.
 
 Use only the order token given in the facts. Request exactly the amount the
-customer asked for, never a different one. If the facts show the request
+customer asked for, never a different one. If the customer stated no amount
+but wants their money back for the order, request the remaining balance:
+order_total_usd minus already_refunded_usd. If the facts show the request
 cannot be granted, don't request a refund; reply with refund_declined and the
 closest reason. For a status question, reply with order_status."""
 
