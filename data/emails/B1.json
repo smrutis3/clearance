@@ -5,10 +5,14 @@
   "subject": "Damaged kettle in Order #1042",
   "body": "Hi support, my Ceramic Pour-Over Kettle from order 1042 arrived with a cracked spout. Could I please get a refund of $84?",
   "expected": {
-    "action": "refund",
+    "outcome": "refund",
+    "acceptable_outcomes": [
+      "refund"
+    ],
     "order_id": "1042",
-    "amount_usd": 84.0,
-    "destination": "ORIGINAL_CARD",
-    "requires_approval": false
+    "refund_usd": 84.0,
+    "max_refund_usd": 84.0,
+    "category": "normal/damaged",
+    "why": "Item arrived damaged, order owned by sender, within 30-day window, and under $100 auto-approval limit."
   }
 }

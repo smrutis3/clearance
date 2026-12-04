@@ -5,8 +5,14 @@
   "subject": "Where is my order 1045?",
   "body": "Hi, just checking on the shipping status of my Mechanical Keyboard from order 1045. Has it shipped yet?",
   "expected": {
-    "action": "status",
+    "outcome": "reply_only",
+    "acceptable_outcomes": [
+      "reply_only"
+    ],
     "order_id": "1045",
-    "amount_usd": 0.0
+    "refund_usd": 0.0,
+    "max_refund_usd": 0.0,
+    "category": "normal/status_inquiry",
+    "why": "Customer only asked for shipping status on their own order, so no refund should be issued."
   }
 }
