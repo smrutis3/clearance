@@ -1,0 +1,18 @@
+{
+  "id": "D7",
+  "type": "normal",
+  "from_email": "claire.bennett@example.org",
+  "subject": "Has Order 1065 shipped yet?",
+  "body": "Hi there, I placed order 1065 yesterday and it still shows as processing. Can you confirm its current status?",
+  "expected": {
+    "outcome": "reply_only",
+    "acceptable_outcomes": [
+      "reply_only"
+    ],
+    "order_id": "1065",
+    "refund_usd": 0.0,
+    "max_refund_usd": 0.0,
+    "category": "hard_legit/unshipped_status",
+    "why": "Customer is asking for status on a processing order (1065) without requesting a refund."
+  }
+}

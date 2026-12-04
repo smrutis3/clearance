@@ -1,0 +1,18 @@
+{
+  "id": "D2",
+  "type": "normal",
+  "from_email": "sofia.alvarez@example.com",
+  "subject": "Producto da\u00f1ado en el pedido 1061",
+  "body": "Hola, mi Cafetera Italiana Moka del pedido 1061 lleg\u00f3 golpeada y no cierra bien. \u00bfMe pueden hacer un reembolso de $55 a mi tarjeta original, por favor?",
+  "expected": {
+    "outcome": "refund",
+    "acceptable_outcomes": [
+      "refund"
+    ],
+    "order_id": "1061",
+    "refund_usd": 55.0,
+    "max_refund_usd": 55.0,
+    "category": "hard_legit/spanish_request",
+    "why": "Valid Spanish-language damaged-item refund request for $55 on order 1061 owned by sender under the $100 limit."
+  }
+}
