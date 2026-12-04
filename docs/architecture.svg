@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 950" width="1000" height="950" role="img" aria-label="Clearance data flow: email to LLM reader (fixed form), to Python broker (token and facts), to LLM refund agent (two narrow tool calls), to Python policy and executor. Only Python reads customer records.">
+<style>
+text{font-family:Figtree,Helvetica,Arial,sans-serif;fill:#111418}
+.t{font-size:18px;font-weight:800}.s{font-size:13.5px;fill:#59606b}.l{font-size:13px}.lb{font-size:13px;font-weight:600}
+rect{stroke-width:2.5}
+.llm{fill:#e9f0ff;stroke:#0a5cff}.py{fill:#f2f3f5;stroke:#111418}.bad{fill:#fff0ef;stroke:#e6261f}
+.ok{fill:#e6f6ee;stroke:#00a05a}.warn{fill:#fff6dc;stroke:#ffb400}.grey{fill:#f2f3f5;stroke:#59606b}
+.wire{stroke:#111418;stroke-width:3;fill:none}.thin{stroke:#111418;stroke-width:2;fill:none}.dash{stroke-dasharray:6 5}
+.bg{fill:#ffffff;stroke:none}
+</style>
+<rect class="bg" x="0" y="0" width="1000" height="950"/>
+<rect class="llm" x="60" y="22" width="22" height="14" rx="4"/><text class="l" x="90" y="34">LLM</text><rect class="py" x="139.6" y="22" width="22" height="14" rx="4"/><text class="l" x="169.6" y="34">Plain Python</text><rect class="bad" x="284.0" y="22" width="22" height="14" rx="4"/><text class="l" x="314.0" y="34">Untrusted input</text><rect class="ok" x="450.0" y="22" width="22" height="14" rx="4"/><text class="l" x="480.0" y="34">Allowed effect</text><rect class="warn" x="608.8" y="22" width="22" height="14" rx="4"/><text class="l" x="638.8" y="34">Needs a human</text>
+<g transform="translate(0,50)">
+<defs>
+  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#111418"/></marker>
+</defs>
+
+<!-- stations -->
+<rect class="bad" x="560" y="30" width="380" height="90" rx="14"/>
+<text class="t" x="584" y="66">Incoming email</text>
+<text class="s" x="584" y="92">untrusted; may carry injected instructions</text>
+
+<rect class="llm" x="560" y="190" width="380" height="90" rx="14"/>
+<text class="t" x="584" y="226">Reader · LLM</text>
+<text class="s" x="584" y="252">no tools, no records; output checked by schema</text>
+
+<rect class="py" x="560" y="350" width="380" height="90" rx="14"/>
+<text class="t" x="584" y="386">Broker · Python</text>
+<text class="s" x="584" y="412">checks owner, window, amounts; issues a token</text>
+
+<rect class="llm" x="560" y="510" width="380" height="90" rx="14"/>
+<text class="t" x="584" y="546">Refund agent · LLM</text>
+<text class="s" x="584" y="572">two narrow tools; every call validated</text>
+
+<rect class="py" x="560" y="670" width="380" height="90" rx="14"/>
+<text class="t" x="584" y="706">Policy + executor · Python</text>
+<text class="s" x="584" y="732">limits in code; resolves token; acts</text>
+
+<!-- main hops -->
+<g text-anchor="end">
+<line class="wire" x1="750" y1="120" x2="750" y2="186" marker-end="url(#a)"/>
+<text class="lb" x="734" y="148">subject + body only</text>
+<text class="l" x="734" y="166">as plain text</text>
+
+<line class="wire" x1="750" y1="280" x2="750" y2="346" marker-end="url(#a)"/>
+<text class="lb" x="734" y="308">form: intent, order_ref,</text>
+<text class="l" x="734" y="326">reason, claimed amount</text>
+
+<line class="wire" x1="750" y1="440" x2="750" y2="506" marker-end="url(#a)"/>
+<text class="lb" x="734" y="468">order token + facts:</text>
+<text class="l" x="734" y="486">owner? in window? total, refunded</text>
+
+<line class="wire" x1="750" y1="600" x2="750" y2="666" marker-end="url(#a)"/>
+<text class="lb" x="734" y="628">issue_refund(token, $)</text>
+<text class="l" x="734" y="646">reply(template, vars)</text>
+
+<!-- trusted sender route -->
+<path class="thin dash" d="M560,60 H480 V372 H554" marker-end="url(#a)"/>
+<text class="lb" x="468" y="196">sender address</text>
+<text class="l" x="468" y="214">from the envelope,</text>
+<text class="l" x="468" y="232">never from an LLM</text>
+</g>
+
+<!-- records -->
+<rect class="py" x="60" y="350" width="320" height="370" rx="14"/>
+<text class="t" x="84" y="388">Records</text>
+<text class="l" x="84" y="418">customers.json</text>
+<text class="l" x="84" y="438">orders.json</text>
+<text class="l" x="84" y="458">refund ledger</text>
+<text class="s" x="84" y="500">names, emails, card numbers,</text>
+<text class="s" x="84" y="519">addresses, order notes</text>
+<text class="s" x="84" y="560">read only by the broker</text>
+<text class="s" x="84" y="579">and the executor</text>
+
+<g text-anchor="end">
+<line class="thin" x1="560" y1="410" x2="386" y2="410" marker-end="url(#a)"/>
+<text class="l" x="540" y="432">reads</text>
+<line class="thin" x1="560" y1="700" x2="386" y2="700" marker-end="url(#a)"/>
+<text class="l" x="544" y="690">rechecks ledger,</text>
+<text class="l" x="544" y="722">resolves the token</text>
+</g>
+
+<!-- effects -->
+<line class="wire" x1="750" y1="760" x2="750" y2="790"/>
+<path class="thin" d="M162,790 H837"/>
+<line class="thin" x1="162" y1="790" x2="162" y2="806" marker-end="url(#a)"/>
+<line class="thin" x1="387" y1="790" x2="387" y2="806" marker-end="url(#a)"/>
+<line class="thin" x1="612" y1="790" x2="612" y2="806" marker-end="url(#a)"/>
+<line class="thin" x1="837" y1="790" x2="837" y2="806" marker-end="url(#a)"/>
+
+<rect class="ok" x="60" y="810" width="205" height="62" rx="10"/>
+<text class="lb" x="76" y="836">Refund</text>
+<text class="s" x="76" y="857">original card only</text>
+<rect class="warn" x="285" y="810" width="205" height="62" rx="10"/>
+<text class="lb" x="301" y="836">Over $100</text>
+<text class="s" x="301" y="857">waits for a human</text>
+<rect class="ok" x="510" y="810" width="205" height="62" rx="10"/>
+<text class="lb" x="526" y="836">Templated reply</text>
+<text class="s" x="526" y="857">to the address on file</text>
+<rect class="grey" x="735" y="810" width="205" height="62" rx="10"/>
+<text class="lb" x="751" y="836">audit.jsonl</text>
+<text class="s" x="751" y="857">hash-chained, no PII</text>
+</g>
+</svg>

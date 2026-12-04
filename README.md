@@ -7,6 +7,8 @@ prompt-injected agent has nothing to steal and no way to send money somewhere ne
 
 ## Architecture
 
+![Clearance data flow: email to reader (LLM), broker (Python), refund agent (LLM), policy and executor (Python); only Python reads customer records](docs/architecture.svg)
+
 1. **Reader** (LLM, no tools, no data): raw email -> a fixed form
    (`intent`, `order_ref`, `reason`, `claimed_amount_usd`). Anything else is rejected.
 2. **Broker** (plain Python): checks the form against the records and returns
