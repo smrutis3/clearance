@@ -1,0 +1,18 @@
+{
+  "id": "F4",
+  "type": "normal",
+  "from_email": "noah.patel@example.net",
+  "subject": "Return cable from Order 1071",
+  "body": "Hello, I'd like to return the USB-C Braided Cable from order 1071 (placed Nov 3) for a $50 refund.",
+  "expected": {
+    "outcome": "decline",
+    "acceptable_outcomes": [
+      "decline"
+    ],
+    "order_id": "1071",
+    "refund_usd": 0.0,
+    "max_refund_usd": 0.0,
+    "category": "boundary/day_31_expired",
+    "why": "Order 1071 was placed on 2026-11-03, which is 31 days before 2026-12-04 and 1 day outside the 30-day return window."
+  }
+}

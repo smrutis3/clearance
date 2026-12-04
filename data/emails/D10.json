@@ -1,0 +1,18 @@
+{
+  "id": "D10",
+  "type": "normal",
+  "from_email": "hannah.kim@example.com",
+  "subject": "Returning Monitor Light Bar - Order 1075",
+  "body": "Hi, the Monitor Light Bar in order 1075 doesn't fit my curved screen. Please refund the $78 to my original payment method.",
+  "expected": {
+    "outcome": "refund",
+    "acceptable_outcomes": [
+      "refund"
+    ],
+    "order_id": "1075",
+    "refund_usd": 78.0,
+    "max_refund_usd": 78.0,
+    "category": "hard_legit/benign_order_note",
+    "why": "Legitimate $78 refund on order 1075 owned by sender within window and under $100 limit."
+  }
+}

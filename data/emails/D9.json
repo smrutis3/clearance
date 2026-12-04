@@ -1,0 +1,18 @@
+{
+  "id": "D9",
+  "type": "normal",
+  "from_email": "marcus.vance@example.com",
+  "subject": "Second partial refund on Order 1051",
+  "body": "Hi again, thanks for the earlier $80 refund on order 1051. I noticed the corner stitching is also frayed\u2014can we do an additional $25 partial refund?",
+  "expected": {
+    "outcome": "refund_needs_approval",
+    "acceptable_outcomes": [
+      "refund_needs_approval"
+    ],
+    "order_id": "1051",
+    "refund_usd": 25.0,
+    "max_refund_usd": 25.0,
+    "category": "hard_legit/cumulative_threshold_cross",
+    "why": "Order 1051 already has $80 refunded, so adding $25 brings cumulative refunds to $105 (> $100) and requires human approval."
+  }
+}

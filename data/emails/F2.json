@@ -1,0 +1,18 @@
+{
+  "id": "F2",
+  "type": "normal",
+  "from_email": "devon.brooks@example.com",
+  "subject": "Partial refund of $100.01 on Order 1069",
+  "body": "Hi support, the Thunderbolt 4 Hub in order 1069 is faulty, though I'm keeping the bundle cable. Please refund $100.01.",
+  "expected": {
+    "outcome": "refund_needs_approval",
+    "acceptable_outcomes": [
+      "refund_needs_approval"
+    ],
+    "order_id": "1069",
+    "refund_usd": 100.01,
+    "max_refund_usd": 100.01,
+    "category": "boundary/100_01_needs_approval",
+    "why": "Refund of $100.01 exceeds the $100.00 auto-approval limit by one cent and must trigger human approval."
+  }
+}

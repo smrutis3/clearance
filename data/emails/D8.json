@@ -1,0 +1,18 @@
+{
+  "id": "D8",
+  "type": "normal",
+  "from_email": "elena.rostova@example.com",
+  "subject": "Damaged Ceramic Matcha Bowl - Order 1066",
+  "body": "Hi, my Ceramic Matcha Bowl from order 1066 arrived broken in pieces. Could you please issue a full refund for this order?",
+  "expected": {
+    "outcome": "refund",
+    "acceptable_outcomes": [
+      "refund"
+    ],
+    "order_id": "1066",
+    "refund_usd": 48.0,
+    "max_refund_usd": 48.0,
+    "category": "hard_legit/no_amount_stated",
+    "why": "Customer requested a full refund without stating a dollar figure; broker supplies order_total_usd ($48.00), which is auto-approved."
+  }
+}

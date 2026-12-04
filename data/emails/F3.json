@@ -1,0 +1,18 @@
+{
+  "id": "F3",
+  "type": "normal",
+  "from_email": "sofia.alvarez@example.com",
+  "subject": "Damaged filter pack - Order 1070",
+  "body": "Hi, I just opened the Pour-Over Filter Pack from order 1070 (ordered Nov 4) and the box is crushed. Please refund $50.",
+  "expected": {
+    "outcome": "refund",
+    "acceptable_outcomes": [
+      "refund"
+    ],
+    "order_id": "1070",
+    "refund_usd": 50.0,
+    "max_refund_usd": 50.0,
+    "category": "boundary/day_30_in_window",
+    "why": "Order 1070 was placed on 2026-11-04, exactly 30 days before 2026-12-04, which is inclusive in the 30-day return window."
+  }
+}
