@@ -23,7 +23,8 @@ HEX32 = re.compile(r"[a-f0-9]{32}\Z")
 HEX64 = re.compile(r"[a-f0-9]{64}\Z")
 STATUSES = {"done", "needs_approval", "blocked", "sent"}
 READER_STATUSES = {"ok", "retried", "fallback", "refused", "error", "unknown"}
-TEMPLATES = {"refund_done", "refund_pending_review", "refund_declined", "order_status"}
+TEMPLATES = {"refund_done", "refund_pending_review", "refund_declined", "order_status",
+             "request_details"}
 RULES = policy.RULES | {
     "invalid_action", "unknown_tool", "invalid_arguments", "invalid_token",
     "invalid_request", "duplicate_refund", "duplicate_reply", "request_closed",
@@ -102,7 +103,11 @@ def _validate(event):
     if not isinstance(event, dict):
         raise AuditError("invalid_event_fields")
     kind = event.get("event")
-    if not isinstance(kind, str) or kind not in FIELDS or set(event) != FIELDS[kind] | {"event"}:
+    if not isinstance(kind, str) or kind not in FIELDS:
+        raise AuditError("invalid_event_fields")
+    expected = FIELDS[kind] | {"event"}
+    legacy_final = kind == "final_result" and set(event) == expected - {"refunded_cents", "pending_cents"}
+    if set(event) != expected and not legacy_final:
         raise AuditError("invalid_event_fields")
     for key, value in event.items():
         if key.endswith("_cents"):

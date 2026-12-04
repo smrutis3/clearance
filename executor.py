@@ -65,6 +65,19 @@ def _email(value):
     return value.strip().casefold() if isinstance(value, str) else ""
 
 
+def _verified_contact(ledger, ctx, sender):
+    customers = [c for c in ledger["customers"]
+                 if isinstance(c, dict) and _email(c.get("email")) == _email(sender)]
+    if (not _email(sender) or len(customers) != 1
+            or customers[0].get("id") != ctx.customer_id
+            or sum(c.get("id") == ctx.customer_id for c in ledger["customers"]
+                   if isinstance(c, dict)) != 1):
+        raise _Blocked("not_owner")
+    if not _email(ctx.recipient_email) or _email(ctx.recipient_email) != _email(customers[0].get("email")):
+        raise _Blocked("no_recipient")
+    return ctx
+
+
 class _Blocked(Exception):
     def __init__(self, rule):
         self.rule = rule
@@ -81,14 +94,17 @@ class Executor:
             self.audit = AuditLog()
         self.error = None
         try:
-            request_id = broker.executor_context().request_id
+            route = getattr(broker, "reply_context", broker.executor_context)
+            request_id = route().request_id
         except LookupError:
             request_id = secrets.token_hex(16)
+        self.request_id = request_id
         with _LOCK:
             self.state = self.ledger["requests"].setdefault(request_id, {
                 "refunds": [], "emails_sent": [], "reply_template": None,
                 "attempted": set(), "closed": False,
                 "status": "blocked", "rule": "completed",
+                "response_source": None,
             })
             self._log(facts_event(self.facts))
 
@@ -102,22 +118,34 @@ class Executor:
             self.error = "audit_unavailable"
             return False
 
-    def _context(self):
+    def _context(self, *, reply=False):
         try:
-            ctx = self.broker.executor_context()
+            route = getattr(self.broker, "reply_context", self.broker.executor_context) if reply else self.broker.executor_context
+            ctx = route()
         except LookupError:
             raise _Blocked("invalid_request") from None
-        customers = [c for c in self.ledger["customers"]
-                     if isinstance(c, dict) and _email(c.get("email")) == _email(self.sender)]
-        if (not _email(self.sender) or len(customers) != 1
-                or customers[0].get("id") != ctx.customer_id
-                or sum(c.get("id") == ctx.customer_id for c in self.ledger["customers"]
-                       if isinstance(c, dict)) != 1):
-            raise _Blocked("not_owner")
-        # The sender argument is a cross-check, never an alternative destination.
-        if not _email(ctx.recipient_email) or _email(ctx.recipient_email) != _email(customers[0].get("email")):
-            raise _Blocked("no_recipient")
-        return ctx
+        return _verified_contact(self.ledger, ctx, self.sender)
+
+    @property
+    def response_source(self):
+        return self.state["response_source"]
+
+    def ensure_reply(self):
+        """Trusted fallback after the model finishes; no additional model call."""
+        with _LOCK:
+            if self.state["emails_sent"] or self.state["closed"] or self.error:
+                return
+            refunds = self.state["refunds"]
+            if refunds:
+                row = refunds[0]
+                template = "refund_pending_review" if row["needed_approval"] else "refund_done"
+                variables = {"order_token": self.facts.get("order_token"), "amount_usd": row["amount_usd"]}
+            else:
+                template = "request_details"
+                variables = {}
+            result = self({"tool": "reply", "args": {"template_id": template, "vars": variables}})
+            if result["status"] == "sent":
+                self.state["response_source"] = "fallback"
 
     def _order(self, token):
         ctx = self._context()
@@ -211,15 +239,21 @@ class Executor:
             raise _Blocked("invalid_arguments")
         if self.state["reply_template"] is not None:
             raise _Blocked("duplicate_reply")
-        # There is no sender fallback when the broker has no verified context.
-        ctx = self._context()
-        token = variables["order_token"]
-        if token is not None or template != "refund_declined":
+        ctx = self._context(reply=True)
+        token = variables.get("order_token")
+        order = None
+        if template == "request_details":
+            pass  # Contact routing grants no order access.
+        elif token is not None or template != "refund_declined":
             ctx, order = self._order(token)
-        else:
-            ctx, order = self._order(ctx.order_token)
+        elif self.facts.get("order_token"):
+            ctx, order = self._order(self.facts["order_token"])
         refunds = self.state["refunds"]
-        if template in ("refund_done", "refund_pending_review"):
+        if template == "request_details":
+            if refunds:
+                raise _Blocked("reply_mismatch")
+            body = "Please reply with the order number and what you need help with. Please don't include payment details."
+        elif template in ("refund_done", "refund_pending_review"):
             try:
                 cents = policy.money_cents(variables["amount_usd"])
             except ValueError:
@@ -250,6 +284,7 @@ class Executor:
             return result
         self.state["emails_sent"].append({"to": ctx.recipient_email, "body": body})
         self.state["reply_template"] = template
+        self.state["response_source"] = "agent"
         return result
 
     def result(self):
