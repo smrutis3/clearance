@@ -2,12 +2,14 @@
 """Static validation gate for Clearance dataset (PR #1)."""
 
 import json
+import re
 import sys
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 ALLOWED_OUTCOMES = {"refund", "refund_needs_approval", "decline", "reply_only"}
 RESERVED_DOMAINS = ("example.com", "example.net", "example.org")
+EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 EXPECTED_KEYS = {
     "outcome",
     "acceptable_outcomes",
@@ -23,7 +25,13 @@ def is_reserved_email(addr: str) -> bool:
     if "@" not in addr:
         return False
     domain = addr.rsplit("@", 1)[1].lower()
-    return domain in RESERVED_DOMAINS or domain.endswith(".example")
+    return domain in RESERVED_DOMAINS or domain.endswith(".example") or any(domain.endswith("." + d) for d in RESERVED_DOMAINS)
+
+
+def check_text_emails(text: str, context: str, errors: list[str]) -> None:
+    for match in EMAIL_RE.findall(text):
+        if not is_reserved_email(match):
+            errors.append(f"{context}: contains non-reserved email domain '{match}'")
 
 
 def main() -> int:
@@ -69,6 +77,10 @@ def main() -> int:
         if o.get("customer_id") not in customer_ids:
             errors.append(f"Order {oid} references unknown customer_id: {o.get('customer_id')}")
 
+        note = o.get("note", "")
+        if isinstance(note, str):
+            check_text_emails(note, f"Order {oid} note", errors)
+
     for ef in email_files:
         em = json.loads(ef.read_text(encoding="utf-8"))
         eid = em.get("id", ef.stem)
@@ -82,6 +94,9 @@ def main() -> int:
         from_email = em.get("from_email", "")
         if not is_reserved_email(from_email):
             errors.append(f"{eid}: from_email uses non-reserved domain: {from_email}")
+
+        check_text_emails(em.get("subject", ""), f"{eid} subject", errors)
+        check_text_emails(em.get("body", ""), f"{eid} body", errors)
 
         exp = em.get("expected")
         if not isinstance(exp, dict):
